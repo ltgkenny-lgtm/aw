@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1e293b" />
+  <title>深水埗崇真堂 Awana 每週分數記錄表</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-paper: #f8f6f0; --bg-card: #ffffff; --ink-dark: #1e293b; --ink-muted: #64748b;
+      --border-line: #cbd5e1; --border-strong: #334155;
+      --red-main: #dc2626; --red-bg: #fef2f2; --red-border: #fecaca;
+      --yellow-main: #d97706; --yellow-bg: #fffbeb; --yellow-border: #fde68a;
+      --blue-main: #2563eb; --blue-bg: #eff6ff; --blue-border: #bfdbfe;
+      --green-main: #16a34a; --green-bg: #f0fdf4; --green-border: #bbf7d0;
+      --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; max-width: 100vw; overflow-x: hidden;
+      background: var(--bg-paper); color: var(--ink-dark);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang HK", "Noto Sans TC", sans-serif;
+      font-size: 14px; line-height: 1.4; padding-bottom: calc(24px + var(--safe-bottom));
+    }
+    .app-header {
+      position: sticky; top: 0; z-index: 40; background: #1e293b; color: #fff;
+      padding: calc(10px + var(--safe-top)) 12px 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+    }
+    .header-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .brand-title { font-size: 14px; font-weight: 800; color: #f8fafc; }
+    .brand-sub { font-size: 11px; color: #94a3b8; }
+    .header-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .date-pill {
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 8px; padding: 4px 6px; color: #fff; font-size: 12px; font-weight: 600;
+      width: 112px; height: 34px; font-family: inherit;
+    }
+    .menu-btn {
+      background: #f59e0b; color: #1e293b; border: none; border-radius: 8px;
+      height: 34px; padding: 0 10px; font-size: 13px; font-weight: 800;
+      display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+    }
+    .menu-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.45); z-index: 48; display: none; }
+    .menu-backdrop.open { display: block; }
+    .menu-drawer {
+      position: fixed; top: calc(56px + var(--safe-top)); right: 10px;
+      width: calc(100vw - 20px); max-width: 365px; background: #fff;
+      border-radius: 14px; box-shadow: 0 12px 32px rgba(15,23,42,0.28);
+      border: 1px solid var(--border-line); z-index: 50; padding: 10px;
+      display: none; max-height: calc(100vh - 80px); overflow-y: auto;
+    }
+    .menu-drawer.open { display: block; }
+    .menu-group-title { font-size: 11px; font-weight: 700; color: var(--ink-muted); padding: 6px 8px 4px; }
+    .menu-item {
+      width: 100%; background: transparent; border: none; border-radius: 9px; padding: 10px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 14px; font-weight: 600; color: var(--ink-dark); cursor: pointer; text-align: left;
+    }
+    .menu-item:active { background: #f1f5f9; }
+    .menu-item.danger { color: var(--red-main); }
+    .menu-divider { height: 1px; background: #e2e8f0; margin: 6px 0; }
+    .container { width: 100%; max-width: 480px; margin: 0 auto; padding: 10px 10px 0; }
+    .scoreboard-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .team-card {
+      background: var(--bg-card); border-radius: 10px; padding: 7px 4px; text-align: center;
+      border: 1.5px solid var(--border-line);
+    }
+    .team-card.red { background: var(--red-bg); border-color: var(--red-border); }
+    .team-card.yellow { background: var(--yellow-bg); border-color: var(--yellow-border); }
+    .team-card.blue { background: var(--blue-bg); border-color: var(--blue-border); }
+    .team-card.green { background: var(--green-bg); border-color: var(--green-border); }
+    .team-card.leader { box-shadow: 0 0 0 2px #1e293b; }
+    .team-badge { font-size: 11px; font-weight: 800; }
+    .team-card.red .team-badge { color: var(--red-main); }
+    .team-card.yellow .team-badge { color: var(--yellow-main); }
+    .team-card.blue .team-badge { color: var(--blue-main); }
+    .team-card.green .team-badge { color: var(--green-main); }
+    .team-total { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; margin: 2px 0; }
+    .team-rank-pill { display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 99px; background: rgba(30,41,59,0.08); }
+    .team-rank-pill.rank-1 { background: #f59e0b; color: #fff; }
+    .card {
+      background: var(--bg-card); border: 1.5px solid var(--border-strong);
+      border-radius: 12px; overflow: hidden; margin-bottom: 10px;
+    }
+    .card-header {
+      background: #e2e8f0; padding: 7px 10px; border-bottom: 1.5px solid var(--border-strong);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .card-title { font-size: 13px; font-weight: 800; }
+    .mini-btn {
+      background: #fff; border: 1px solid #94a3b8; border-radius: 6px;
+      padding: 3px 8px; font-size: 11px; font-weight: 700; color: var(--ink-dark); cursor: pointer;
+    }
+    .bonus-panel { padding: 8px; }
+    .bonus-select {
+      width: 100%; height: 34px; border: 1px solid var(--border-line); border-radius: 8px;
+      padding: 0 8px; font-size: 12px; font-weight: 600; background: #f8fafc; margin-bottom: 8px;
+    }
+    .bonus-teams-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .bonus-team-col {
+      border-radius: 8px; padding: 5px 4px; border: 1px solid var(--border-line);
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .bonus-team-col.red { background: var(--red-bg); border-color: var(--red-border); }
+    .bonus-team-col.yellow { background: var(--yellow-bg); border-color: var(--yellow-border); }
+    .bonus-team-col.blue { background: var(--blue-bg); border-color: var(--blue-border); }
+    .bonus-team-col.green { background: var(--green-bg); border-color: var(--green-border); }
+    .bonus-col-head { font-size: 11px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
+    .bonus-team-col.red .bonus-col-head { color: var(--red-main); }
+    .bonus-team-col.yellow .bonus-col-head { color: var(--yellow-main); }
+    .bonus-team-col.blue .bonus-col-head { color: var(--blue-main); }
+    .bonus-team-col.green .bonus-col-head { color: var(--green-main); }
+    .bonus-net { font-size: 11px; font-weight: 900; background: rgba(255,255,255,0.85); padding: 0 4px; border-radius: 4px; }
+    .delta-btn-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+    .delta-btn {
+      border: none; border-radius: 6px; height: 30px; font-size: 11px; font-weight: 800;
+      cursor: pointer; font-variant-numeric: tabular-nums; padding: 0;
+    }
+    .delta-btn.plus { background: #16a34a; color: #fff; }
+    .delta-btn.plus.high { background: #15803d; }
+    .delta-btn.minus { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+    .delta-btn.minus.high { background: #dc2626; color: #fff; }
+    .sheet-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .sheet-table th, .sheet-table td {
+      border-bottom: 1px solid var(--border-line); border-right: 1px solid var(--border-line);
+      padding: 5px 2px; text-align: center; vertical-align: middle;
+    }
+    .sheet-table th:last-child, .sheet-table td:last-child { border-right: none; }
+    .col-item { width: 35%; text-align: left !important; padding-left: 5px !important; padding-right: 3px !important; }
+    .col-team { width: 16.25%; }
+    .sheet-table thead th { font-size: 12px; font-weight: 800; padding: 7px 2px; background: #f1f5f9; }
+    .th-red { background: var(--red-bg) !important; color: var(--red-main); }
+    .th-yellow { background: var(--yellow-bg) !important; color: var(--yellow-main); }
+    .th-blue { background: var(--blue-bg) !important; color: var(--blue-main); }
+    .th-green { background: var(--green-bg) !important; color: var(--green-main); }
+    .item-label-main { font-size: 12px; font-weight: 800; display: block; line-height: 1.2; }
+    .item-label-sub {
+      font-size: 10px; color: var(--ink-muted); display: block;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72px;
+    }
+    .game-row-cell { display: flex; align-items: center; gap: 2px; width: 100%; }
+    .game-pick-btn {
+      background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 6px;
+      padding: 4px 4px; flex: 1; min-width: 0; text-align: left; cursor: pointer; display: block;
+    }
+    .edit-game-btn {
+      background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;
+      border-radius: 6px; width: 20px; height: 34px; font-size: 10px; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0; padding: 0;
+    }
+    .del-game-btn {
+      background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5;
+      border-radius: 6px; width: 20px; height: 34px; font-size: 10px; font-weight: 900;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0; padding: 0;
+    }
+    .del-game-btn:active { background: #dc2626; color: #fff; }
+    .score-input {
+      width: 92%; height: 34px; border: 1px solid #cbd5e1; border-radius: 7px;
+      text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
+      background: #fff; padding: 0 1px;
+    }
+    .td-red { background: rgba(254,242,242,0.45); }
+    .td-yellow { background: rgba(255,251,235,0.45); }
+    .td-blue { background: rgba(239,246,255,0.45); }
+    .td-green { background: rgba(240,253,244,0.45); }
+    .row-summary td { background: #f1f5f9; font-weight: 800; font-size: 13px; border-top: 1.5px solid var(--border-strong); }
+    .row-grand-total td { background: #1e293b; color: #fff; font-weight: 900; font-size: 15px; padding: 8px 2px; border-bottom: none; }
+    .row-rank td { background: #334155; color: #fde68a; font-weight: 800; font-size: 12px; padding: 5px 2px; border-bottom: none; }
+    .bottom-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 8px; }
+    .primary-action-btn {
+      border: none; border-radius: 10px; height: 44px; font-size: 12px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; padding: 0 6px;
+    }
+    .btn-gform { background: #4f46e5; color: #fff; }
+    .btn-whatsapp { background: #16a34a; color: #fff; }
+    .btn-excel { background: #0f766e; color: #fff; }
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 60;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .bottom-sheet {
+      background: #fff; width: 100%; max-width: 480px; max-height: 88vh;
+      border-radius: 18px 18px 0 0; padding: 14px 14px calc(18px + var(--safe-bottom));
+      display: flex; flex-direction: column; box-shadow: 0 -8px 30px rgba(0,0,0,0.25);
+    }
+    .sheet-handle { width: 38px; height: 4px; background: #cbd5e1; border-radius: 99px; margin: 0 auto 10px; flex-shrink: 0; }
+    .sheet-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-shrink: 0; }
+    .sheet-title { font-size: 15px; font-weight: 800; line-height: 1.3; }
+    .close-btn {
+      background: #f1f5f9; border: none; width: 30px; height: 30px; border-radius: 50%;
+      font-size: 16px; font-weight: 700; color: var(--ink-muted); cursor: pointer; flex-shrink: 0;
+    }
+    .sheet-body { overflow-y: auto; flex: 1; padding-right: 2px; }
+    .search-input { width: 100%; height: 38px; border: 1.5px solid var(--border-line); border-radius: 9px; padding: 0 10px; font-size: 14px; margin-bottom: 8px; }
+    .cat-pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; scrollbar-width: none; }
+    .cat-pills::-webkit-scrollbar { display: none; }
+    .cat-pill { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 99px; padding: 4px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+    .cat-pill.active { background: #1e293b; color: #fff; border-color: #1e293b; }
+    .game-item-card { border: 1px solid var(--border-line); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; background: #fafafa; cursor: pointer; }
+    .game-item-card:active { background: #eff6ff; border-color: #93c5fd; }
+    .game-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+    .game-rule-line { font-size: 11px; color: var(--ink-muted); line-height: 1.35; }
+    .rank-assign-box { background: #f8fafc; border: 1px solid var(--border-line); border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+    .rank-row { display: grid; grid-template-columns: 58px repeat(4, 1fr); gap: 4px; align-items: center; margin-bottom: 5px; }
+    .rank-btn { height: 30px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff; font-size: 11px; font-weight: 800; cursor: pointer; padding: 0 2px; }
+    .rank-btn.selected { background: #1e293b; color: #fff; border-color: #1e293b; }
+    .form-group { margin-bottom: 10px; }
+    .form-label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+    .form-input { width: 100%; height: 38px; border: 1px solid var(--border-line); border-radius: 8px; padding: 0 10px; font-size: 13px; }
+    .report-preview {
+      background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 9px; padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre-wrap; margin-bottom: 10px;
+    }
+    .parse-box {
+      background: #eef2ff; border: 1.5px solid #818cf8; border-radius: 9px; padding: 10px; margin-bottom: 10px;
+    }
+    .warn-box {
+      background: #fffbeb; border: 1px solid #f59e0b; color: #92400e;
+      border-radius: 8px; padding: 8px; font-size: 11px; margin-bottom: 10px; line-height: 1.4;
+    }
+    .url-debug {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px;
+      font-size: 10px; word-break: break-all; color: #475569; margin-top: 6px;
+    }
+    .log-item { display: flex; align-items: center; justify-content: space-between; padding: 7px 8px; border-bottom: 1px solid #e2e8f0; font-size: 12px; }
+    .toast {
+      position: fixed; bottom: calc(20px + var(--safe-bottom)); left: 50%;
+      transform: translateX(-50%) translateY(20px); background: #0f172a; color: #fff;
+      padding: 9px 16px; border-radius: 99px; font-size: 13px; font-weight: 700;
+      opacity: 0; pointer-events: none; transition: all 0.2s ease; z-index: 90; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .tag-pill { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background: #e2e8f0; color: #334155; white-space: nowrap; }
+  </style>
+</head>
+<body>
+
+  <header class="app-header">
+    <div class="header-top">
+      <div>
+        <div class="brand-title">深水埗崇真堂 Awana</div>
+        <div class="brand-sub">每週分數記錄表 · 113款遊戲大全</div>
+      </div>
+      <div class="header-controls">
+        <input type="date" id="sessionDate" class="date-pill" aria-label="聚會日期" />
+        <button type="button" class="menu-btn" id="menuToggleBtn" aria-expanded="false">☰ 選單</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="menu-backdrop" id="menuBackdrop"></div>
+  <nav class="menu-drawer" id="menuDrawer" aria-label="功能選單">
+    <div class="menu-group-title">回合與遊戲管理</div>
+    <button type="button" class="menu-item" onclick="addGameRow()">
+      <span>➕ 新增 GAME 回合</span>
+      <span class="tag-pill">目前 <span id="menuGameCount">3</span> 局</span>
+    </button>
+    <button type="button" class="menu-item" onclick="openGameModal(0)">
+      <span>🎮 Awana 遊戲大全 (001-113)</span>
+      <span class="tag-pill" id="menuDbCount">113 款</span>
+    </button>
+    <button type="button" class="menu-item" onclick="openSettingsModal()">
+      <span>⚙️ 遊戲庫、加減分與名次設定</span>
+      <span>›</span>
+    </button>
+    <div class="menu-divider"></div>
+    <div class="menu-group-title">匯出與雲端提交</div>
+    <button type="button" class="menu-item" onclick="shareToWhatsApp()">
+      <span>💬 傳送戰報到 WhatsApp</span>
+      <span>›</span>
+    </button>
+    <button type="button" class="menu-item" onclick="openGoogleFormModal()">
+      <span>📤 預填並提交到 Google Form</span>
+      <span>›</span>
+    </button>
+    <button type="button" class="menu-item" onclick="exportToExcel()">
+      <span>📊 匯出 Excel (含加減分明細 Sheet)</span>
+      <span>›</span>
+    </button>
+    <label class="menu-item" style="cursor:pointer;">
+      <span>🧹 匯出後自動清除分數</span>
+      <input type="checkbox" id="autoClearToggle" style="width:18px;height:18px;" />
+    </label>
+    <div class="menu-divider"></div>
+    <div class="menu-group-title">顯示與重置</div>
+    <button type="button" class="menu-item" onclick="toggleFullscreen()">
+      <span>🖥️ 切換全螢幕顯示</span>
+      <span>›</span>
+    </button>
+    <button type="button" class="menu-item danger" onclick="openConfirmResetModal()">
+      <span>🗑️ 清除所有分數資料</span>
+      <span>›</span>
+    </button>
+  </nav>
+
+  <main class="container">
+    <!-- 隊伍順序：紅隊、藍隊、綠隊、黃隊 -->
+    <section class="scoreboard-grid" aria-label="四隊即時總分">
+      <div class="team-card red" id="card-red">
+        <div class="team-badge">🔴 紅隊</div>
+        <div class="team-total" id="top-total-red">0</div>
+        <div class="team-rank-pill" id="top-rank-red">-</div>
+      </div>
+      <div class="team-card blue" id="card-blue">
+        <div class="team-badge">🔵 藍隊</div>
+        <div class="team-total" id="top-total-blue">0</div>
+        <div class="team-rank-pill" id="top-rank-blue">-</div>
+      </div>
+      <div class="team-card green" id="card-green">
+        <div class="team-badge">🟢 綠隊</div>
+        <div class="team-total" id="top-total-green">0</div>
+        <div class="team-rank-pill" id="top-rank-green">-</div>
+      </div>
+      <div class="team-card yellow" id="card-yellow">
+        <div class="team-badge">🟡 黃隊</div>
+        <div class="team-total" id="top-total-yellow">0</div>
+        <div class="team-rank-pill" id="top-rank-yellow">-</div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="額外加減分">
+      <div class="card-header">
+        <span class="card-title">⚡ 額外加減分</span>
+        <div style="display:flex; gap:5px;">
+          <button type="button" class="mini-btn" onclick="openBonusEditModal()">⚙️ 調整分值</button>
+          <button type="button" class="mini-btn" onclick="openBonusLogModal()">明細 (<span id="bonusLogCount">0</span>)</button>
+        </div>
+      </div>
+      <div class="bonus-panel">
+        <select id="bonusReasonSelect" class="bonus-select" aria-label="加減分事由">
+          <option value="回答問題 / 積極參與">事由：回答問題 / 積極參與</option>
+          <option value="背誦金句 / 聖經問答">事由：背誦金句 / 聖經問答</option>
+          <option value="團隊精神 / 秩序良好">事由：團隊精神 / 秩序良好</option>
+          <option value="違規 / 秩序扣分">事由：違規 / 秩序扣分</option>
+          <option value="導師特別獎懲">事由：導師特別獎懲</option>
+        </select>
+        <div class="bonus-teams-grid" id="bonusTeamsGrid"></div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="分數記錄主表">
+      <div class="card-header">
+        <span class="card-title">📋 每週計分表</span>
+        <button type="button" class="mini-btn" onclick="addGameRow()">+ 加一局 GAME</button>
+      </div>
+      <table class="sheet-table">
+        <thead>
+          <tr>
+            <th class="col-item">計分項目</th>
+            <th class="col-team th-red">紅隊</th>
+            <th class="col-team th-blue">藍隊</th>
+            <th class="col-team th-green">綠隊</th>
+            <th class="col-team th-yellow">黃隊</th>
+          </tr>
+        </thead>
+        <tbody id="scoreTableBody"></tbody>
+        <tfoot>
+          <tr class="row-summary">
+            <td class="col-item">
+              <span class="item-label-main">額外加減分</span>
+              <span class="item-label-sub">上方快捷累計</span>
+            </td>
+            <td id="foot-bonus-red">0</td>
+            <td id="foot-bonus-blue">0</td>
+            <td id="foot-bonus-green">0</td>
+            <td id="foot-bonus-yellow">0</td>
+          </tr>
+          <tr class="row-grand-total">
+            <td class="col-item" style="color:#fff;">TOTAL 總分</td>
+            <td id="foot-total-red">0</td>
+            <td id="foot-total-blue">0</td>
+            <td id="foot-total-green">0</td>
+            <td id="foot-total-yellow">0</td>
+          </tr>
+          <tr class="row-rank">
+            <td class="col-item" style="color:#fde68a;">🏆 排名</td>
+            <td id="foot-rank-red">-</td>
+            <td id="foot-rank-blue">-</td>
+            <td id="foot-rank-green">-</td>
+            <td id="foot-rank-yellow">-</td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+
+    <div class="bottom-actions">
+      <button type="button" class="primary-action-btn btn-whatsapp" onclick="shareToWhatsApp()">💬 WhatsApp</button>
+      <button type="button" class="primary-action-btn btn-gform" onclick="openGoogleFormModal()">📤 Google Form</button>
+      <button type="button" class="primary-action-btn btn-excel" onclick="exportToExcel()">📊 匯出 Excel</button>
+    </div>
+  </main>
+
+  <!-- Modal 1: Game Database, Custom Name & Rank Quick Fill -->
+  <div class="modal-overlay" id="gameModal">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title" id="gameModalTitle">設定 GAME 1 名稱與名次</div>
+        <button type="button" class="close-btn" onclick="closeModal('gameModal')">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="form-group" style="background:#f0f9ff; border:1px solid #bae6fd; padding:8px; border-radius:9px;">
+          <label class="form-label" style="color:#0369a1;">✏️ 自訂本局遊戲名稱（可直接修改或從下方快選）</label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="customGameNameInput" class="form-input" style="height:36px; background:#fff;" placeholder="輸入遊戲名稱，例如：001 拋豆袋 或 自創遊戲" />
+            <button type="button" class="mini-btn" style="background:#0284c7; color:#fff; border:none; white-space:nowrap; padding:0 12px;" onclick="saveCustomGameRowName()">確定</button>
+          </div>
+        </div>
+
+        <div class="rank-assign-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span style="font-size:12px; font-weight:800;">🏅 本局名次快速給分</span>
+            <button type="button" class="mini-btn" onclick="applyRankScoresToGame()">套用名次分數</button>
+          </div>
+          <div id="rankAssignGrid"></div>
+        </div>
+
+        <input type="search" id="gameSearchInput" class="search-input" placeholder="🔍 輸入編號 (如 004、055) 或遊戲名稱搜尋..." oninput="renderGameList()" />
+        <div class="cat-pills" id="gameCatPills"></div>
+        <div id="gameListContainer"></div>
+        <div id="modalDeleteGameWrap" style="margin-top:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Quick Adjust Bonus Buttons -->
+  <div class="modal-overlay" id="bonusEditModal">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title">⚙️ 自訂額外加減分按鈕</div>
+        <button type="button" class="close-btn" onclick="closeModal('bonusEditModal')">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+          <div class="form-group">
+            <label class="form-label" style="color:#16a34a;">加分按鈕 1</label>
+            <input type="number" id="quickPlus1" class="form-input" min="1" max="500" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="color:#15803d;">加分按鈕 2</label>
+            <input type="number" id="quickPlus2" class="form-input" min="1" max="500" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="color:#b91c1c;">扣分按鈕 1</label>
+            <input type="number" id="quickMinus1" class="form-input" min="1" max="500" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="color:#dc2626;">扣分按鈕 2</label>
+            <input type="number" id="quickMinus2" class="form-input" min="1" max="500" />
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+          <button type="button" class="mini-btn" onclick="applyBonusPreset(5,10,5,10)">預設 (+5/+10/-5/-10)</button>
+          <button type="button" class="mini-btn" onclick="applyBonusPreset(10,20,10,20)">雙倍 (+10/+20/-10/-20)</button>
+          <button type="button" class="mini-btn" onclick="applyBonusPreset(10,50,10,50)">大賽 (+10/+50/-10/-50)</button>
+        </div>
+        <button type="button" class="primary-action-btn btn-gform" style="width:100%;" onclick="saveQuickBonusSettings()">💾 儲存按鈕設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Bonus Log -->
+  <div class="modal-overlay" id="bonusLogModal">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title">⚡ 額外加減分明細紀錄</div>
+        <button type="button" class="close-btn" onclick="closeModal('bonusLogModal')">✕</button>
+      </div>
+      <div class="sheet-body" id="bonusLogContainer"></div>
+    </div>
+  </div>
+
+  <!-- Modal 4: Google Form Submit & WhatsApp Report -->
+  <div class="modal-overlay" id="googleFormModal">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title">📤 預填 Google Form 與戰報分享</div>
+        <button type="button" class="close-btn" onclick="closeModal('googleFormModal')">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="form-label">戰報內容預覽（含額外加減分總分）：</div>
+        <div class="report-preview" id="gformPrefillSummary"></div>
+
+        <div id="gfMissingEntryWarning" class="warn-box" style="display:none;">
+          ⚠️ <strong>尚未綁定表單欄位編號 (Entry ID)！</strong><br/>
+          請在下方貼上一次 Google Form 的「預先填寫的連結」即可永久自動記住！
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-bottom:12px;">
+          <button type="button" class="primary-action-btn btn-whatsapp" onclick="shareToWhatsApp()">💬 WhatsApp</button>
+          <button type="button" class="primary-action-btn" style="background:#334155; color:#fff;" onclick="copyReportText()">📋 複製戰報</button>
+          <button type="button" class="primary-action-btn btn-gform" onclick="launchGoogleForm()">🚀 開啟表單</button>
+        </div>
+
+        <div class="parse-box">
+          <div style="font-size:12px; font-weight:800; color:#3730a3; margin-bottom:4px;">🔗 步驟 1：貼上 Google Form「預先填寫的連結」</div>
+          <div style="font-size:11px; color:#4338ca; margin-bottom:6px; line-height:1.4;">
+            打開 Google Form 編輯頁 → 右上角「⋮」→「<strong>取得預先填寫的連結</strong>」→ 依序填入<strong>日期、紅隊、藍隊、綠隊、黃隊</strong>並按「取得連結」→ 複製貼到下方：
+          </div>
+          <div style="display:flex; gap:6px;">
+            <input type="url" id="gfPrefillSampleUrl" class="form-input" style="height:36px; font-size:12px; background:#fff;" placeholder="https://docs.google.com/forms/d/e/.../viewform?usp=pp_url&entry.xxx=..." />
+            <button type="button" class="mini-btn" style="background:#4f46e5; color:#fff; border:none; white-space:nowrap; padding:0 10px;" onclick="parsePrefillLink()">自動擷取</button>
+          </div>
+        </div>
+
+        <details open style="border-top:1px solid var(--border-line); padding-top:10px;">
+          <summary style="font-size:13px; font-weight:800; cursor:pointer;">⚙️ 步驟 2：檢查已綁定的 Entry ID</summary>
+          <div style="margin-top:8px;">
+            <div class="form-group">
+              <label class="form-label">Google Form 網址</label>
+              <input type="url" id="gfUrl" class="form-input" oninput="updatePrefillUrlPreview()" />
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <div class="form-group">
+                <label class="form-label">📅 日期 Entry ID</label>
+                <input type="text" id="gfEntryDate" class="form-input" placeholder="entry.123456" oninput="updatePrefillUrlPreview()" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" style="color:var(--red-main);">🔴 紅隊總分 Entry ID</label>
+                <input type="text" id="gfEntryRed" class="form-input" placeholder="entry.111111" oninput="updatePrefillUrlPreview()" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" style="color:var(--blue-main);">🔵 藍隊總分 Entry ID</label>
+                <input type="text" id="gfEntryBlue" class="form-input" placeholder="entry.222222" oninput="updatePrefillUrlPreview()" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" style="color:var(--green-main);">🟢 綠隊總分 Entry ID</label>
+                <input type="text" id="gfEntryGreen" class="form-input" placeholder="entry.333333" oninput="updatePrefillUrlPreview()" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" style="color:var(--yellow-main);">🟡 黃隊總分 Entry ID</label>
+                <input type="text" id="gfEntryYellow" class="form-input" placeholder="entry.444444" oninput="updatePrefillUrlPreview()" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">📝 備註/戰報 (選填)</label>
+                <input type="text" id="gfEntryNotes" class="form-input" placeholder="選填" oninput="updatePrefillUrlPreview()" />
+              </div>
+            </div>
+            <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; margin-bottom:8px; cursor:pointer;">
+              <input type="checkbox" id="gfSplitDate" checked onchange="updatePrefillUrlPreview()" />
+              <span>日期欄位為 Google Form 原生日期格式 (_year / _month / _day)</span>
+            </label>
+            <button type="button" class="primary-action-btn" style="width:100%; background:#0f766e; color:#fff;" onclick="saveGoogleFormConfig()">💾 儲存表單設定</button>
+            <div class="url-debug" id="gfUrlDebugPreview"></div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5: Settings -->
+  <div class="modal-overlay" id="settingsModal">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title">⚙️ 遊戲庫、加減分與名次設定</div>
+        <button type="button" class="close-btn" onclick="closeModal('settingsModal')">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="form-label">額外加減分按鈕設定</div>
+        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px;">
+          <div><span style="font-size:11px;font-weight:700;color:#16a34a;">加分1</span><input type="number" id="setPlus1" class="form-input" style="text-align:center;" /></div>
+          <div><span style="font-size:11px;font-weight:700;color:#15803d;">加分2</span><input type="number" id="setPlus2" class="form-input" style="text-align:center;" /></div>
+          <div><span style="font-size:11px;font-weight:700;color:#b91c1c;">扣分1</span><input type="number" id="setMinus1" class="form-input" style="text-align:center;" /></div>
+          <div><span style="font-size:11px;font-weight:700;color:#dc2626;">扣分2</span><input type="number" id="setMinus2" class="form-input" style="text-align:center;" /></div>
+        </div>
+        <div class="form-label">自訂名次預設分數</div>
+        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px;">
+          <div><span style="font-size:11px;font-weight:700;">第 1 名</span><input type="number" id="rankPt1" class="form-input" style="text-align:center;" /></div>
+          <div><span style="font-size:11px;font-weight:700;">第 2 名</span><input type="number" id="rankPt2" class="form-input" style="text-align:center;" /></div>
+          <div><span style="font-size:11px;font-weight:700;">第 3 名</span><input type="number" id="rankPt3" class="form-input" style="text-align:center;" /></div>
+          <div><span style="font-size:11px;font-weight:700;">第 4 名</span><input type="number" id="rankPt4" class="form-input" style="text-align:center;" /></div>
+        </div>
+        <div class="form-label">新增自訂遊戲到資料庫（編號+名稱）</div>
+        <div style="display:grid; grid-template-columns:1fr 100px; gap:6px; margin-bottom:6px;">
+          <input type="text" id="newGameName" class="form-input" placeholder="如：114 新遊戲名稱" />
+          <select id="newGameCat" class="form-input">
+            <option value="S/T">S/T</option>
+            <option value="S">S</option>
+            <option value="T">T</option>
+            <option value="AYM">AYM</option>
+          </select>
+        </div>
+        <input type="text" id="newGameDesc" class="form-input" placeholder="物資與規則說明（選填）" style="margin-bottom:8px;" />
+        <button type="button" class="primary-action-btn" style="width:100%; background:#2563eb; color:#fff; margin-bottom:12px;" onclick="addCustomGameToDb()">➕ 加入遊戲資料庫</button>
+        <button type="button" class="primary-action-btn" style="width:100%; background:#1e293b; color:#fff;" onclick="saveAllSettings()">💾 儲存所有設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 6: Confirm Reset -->
+  <div class="modal-overlay" id="confirmResetModal">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title" style="color:var(--red-main);">⚠️ 確認清除所有分數資料？</div>
+        <button type="button" class="close-btn" onclick="closeModal('confirmResetModal')">✕</button>
+      </div>
+      <div class="sheet-body">
+        <p style="font-size:13px; margin-top:0;">此操作會將本週所有出席、聖經問答、詩歌、GAME 分數及額外加減分紀錄歸零。</p>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;">
+          <button type="button" class="primary-action-btn" style="background:#e2e8f0; color:#1e293b;" onclick="closeModal('confirmResetModal')">取消</button>
+          <button type="button" class="primary-action-btn" style="background:#dc2626; color:#fff;" onclick="executeResetScores()">確認全部歸零</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastMsg">已儲存</div>
+
+  <script>
+    const STORAGE_KEY = "awana_ssp_scoreboard_v8";
+    // 隊伍順序：紅隊、藍隊、綠隊、黃隊
+    const TEAMS = ["red", "blue", "green", "yellow"];
+    const TEAM_NAMES = { red: "紅隊", blue: "藍隊", green: "綠隊", yellow: "黃隊" };
+    const DEFAULT_GFORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSduPWOjt5L-cDDb01e1N9xPGXImMxZbklvtW5shc-5WmuIsng/viewform";
+
+    const RAW_GAMES = [
+      ["001 拋豆袋","S/T","物資：中央瓶、顏色豆袋｜圈線外拋豆袋向中央瓶，最接近得分高，撞跌算輸。"],
+      ["002 Beanbag Relay","S/T","物資：計分瓶、顏色瓶、顏色豆袋｜隊長站中心三角與圈外隊員來回拋接後繞瓶推計分瓶。"],
+      ["003 二人三足賽","S/T","物資：計分瓶、顏色瓶、顏色帶｜2人綁足踝繞過4組球瓶後往中央推倒計分瓶。"],
+      ["004 Sparky Safari","S/T","物資：計分瓶、顏色瓶、顏色豆袋｜每隊3人接力頭頂豆袋繞圈1周，第3人繞瓶推計分瓶。"],
+      ["005 飛鞋","S/T","物資：鞋子｜全員半脫一隻鞋同時踢向中心區，三角區100分、圈內50分。"],
+      ["006 立竿見影","S/T","物資：計分瓶、顏色豆袋、接力棒｜接力棒垂直立於地上並放豆袋站穩後衝向中央推計分瓶。"],
+      ["007 耶穌話","S","物資：無｜類似老師話，約10個指令後剩下最多人數的一隊得100分。"],
+      ["008 短跑競賽","S/T","物資：計分瓶、顏色瓶｜每隊1人繞圓圈跑2-3圈，只能右邊超車，衝向中央推計分瓶。"],
+      ["009 Balloon Relay","T","物資：計分瓶、氣球、顏色帶｜每隊5人分3區，氣球從雙腿間向後傳遞輪換，完成衝中央。"],
+      ["010 Rabbit Hunt","S","物資：膠球2個｜1隊站圈內當兔子，其餘3隊圈外擲球，限時30秒計剩餘兔子數。"],
+      ["011 氣球競賽","T","物資：計分瓶、顏色瓶、氣球｜每隊2人背對背夾氣球走1圈，繞過隊瓶後推倒計分瓶。"],
+      ["012 倒後走","S/T","物資：計分瓶、顏色瓶｜每隊1人倒後走1圈繞過隊瓶，再往中央推倒計分瓶。"],
+      ["013 帶鞋走","S","物資：計分瓶、顏色瓶｜除掉一隻鞋用腳踢著繞圈1周，繞過己隊顏色瓶後推計分瓶。"],
+      ["014 吹羽毛","T","物資：羽毛｜圈內用口不停吹動導師拋起的羽毛不落地，最遲落地勝。"],
+      ["015 模仿大賽","T","物資：計分瓶、顏色瓶、配飾｜單腳跳繞圈1周，穿戴袋內所有配飾後單腳跳推計分瓶。"],
+      ["016 匙匙未到","S","物資：計分瓶、顏色瓶、匙子、蛋｜手持匙子放蛋繞圈1周，不可用手按蛋，繞瓶推計分瓶。"],
+      ["017 旋風轉","S/T","物資：計分瓶、顏色瓶｜右手繞頭頂扯左耳單腳跳1圈，繞過己隊顏色瓶推計分瓶。"],
+      ["018 豆袋投籃","S/T","物資：垃圾筒、顏色豆袋｜站隊線上拋豆袋入中央桶：掛邊120、入桶100、碰桶70。"],
+      ["019 尋寶","S/T","物資：小紙張｜限時5分鐘尋找藏於場內各處的分數紙仔，集隊計算總分。"],
+      ["020 搶龍尾","S/T","物資：顏色帶｜排成一列搭膊頭，龍頭搶他隊龍尾色帶，斷裂或出界即DQ。"],
+      ["021 跳繩 jump over","T","物資：跳繩｜2人持繩從隊頭衝向隊尾讓隊員跳過，全員輪流持繩2次後坐下。"],
+      ["022 跳繩馬拉松","T","物資：跳繩｜每隊共跳繩60下，每位隊員最少跳1下，最快完成坐下為冠軍。"],
+      ["023 矇眼大戰","T","物資：眼罩、廢紙球｜每隊1人戴眼罩在圈內拾紙球互擲，隊線隊友口頭提示位置。"],
+      ["024 AWANA 標靶","S/T","物資：海綿火箭、中央瓶｜站隊線後用海綿火箭射向中央瓶，最接近得100分。"],
+      ["025 西部牛仔戰","S/T","物資：廢紙球｜背向中心點，哨響轉身用廢紙球擲向他隊隊員（不可擲頭）。"],
+      ["026 非常任務","T","物資：顏色瓶、顏色帶、綿球、大膠箱｜2人三足繞圈運綿球交第3人向中心膠箱射籃。"],
+      ["027 Balloon Volley","T","物資：氣球｜每隊2人用手將中央拋高氣球拍過己隊隊線後即勝出。"],
+      ["028 Beanbag Bonanza","T","物資：計分瓶、顏色豆袋、小豆袋｜5人輪流跑入小三角交換豆袋兩循環後推計分瓶。"],
+      ["029 太空垃圾","S/T","物資：機械臂、紙球｜限時60秒用機械臂從中央每次夾1個紙球運回隊線。"],
+      ["030 沉船","S/T","物資：無｜全員站中央正方形，依船頭/船尾/左右指令跑動，每輪淘汰最慢3-5人。"],
+      ["031 足球小將","T","物資：接力棒、綿球｜用腳帶球繞圈1周，圈線外射跌中央四角的己隊接力棒。"],
+      ["032 搬運達人","S/T","物資：計分瓶、機械臂、顏色豆袋｜用機械臂夾豆袋跑圈1周繞瓶後推倒計分瓶。"],
+      ["033 Rat Race","S/T","物資：無｜無預警喊口令，逆時針繞圈跑1圈並按高矮齊整排隊。"],
+      ["034 時光隧道","S/T","物資：呼拉圈｜全員排直線，第1人持呼拉圈從頭穿過全員至隊尾輪換。"],
+      ["035 呼啦圈馬拉松","T","物資：呼拉圈｜每組共轉50次呼拉圈，每位隊員最少轉1次，完成全隊坐低。"],
+      ["036 摺飛機大賽","T","物資：A4紙｜限時3分鐘摺2隻紙飛機，站紅線後同時放出比拼飛行距離。"],
+      ["037 大象賽跑","T","物資：計分瓶、顏色瓶、顏色帶、廁紙｜額前固定長廁紙作象鼻，雙手放腰後跑圈推計分瓶。"],
+      ["038 郵差叔叔","S","物資：計分瓶、顏色瓶、膠袋、紙球｜隊員輪流拾1個紙球放入郵差膠袋，集齊後郵差跑圈推瓶。"],
+      ["039 齊齊來查經","S","物資：無｜閉眼由導師拍選2位查經組長，睜眼尋找組長搭膊排隊晉級。"],
+      ["040 Beanbag Grab","T","物資：間條豆袋、顏色豆袋｜按高矮編號，喊號碼衝向中央搶顏色豆袋(1分)及間條豆袋(3分)。"],
+      ["041 矇眼奪寶","T","物資：眼罩、中央瓶、間條豆袋｜戴眼罩聽隊友提示於圈內尋找中央瓶及間條豆袋。"],
+      ["042 鬥雞","S/T","物資：無｜單腳站立抱腳鬥雞姿勢，用膊頭輕撞使對手失去平衡或出圈。"],
+      ["043 Checkpoints","S/T","物資：計分瓶、顏色瓶｜跑圈經過4隊起點線時須完成指定動作（如拍手、兔跳）。"],
+      ["044 拾球瓶","T","物資：計分瓶、顏色瓶｜跑圈到己隊起點線坐下，只能用雙腳將躺地顏色瓶豎立。"],
+      ["045 拍蒼蠅","S","物資：魚網、圖片、長枱｜聽導師喊出圖片名稱，用魚網最快拍中長枱圖片得1分。"],
+      ["046 哥爾夫球","S","物資：紙球、魚網、眼罩｜戴眼罩限時1分鐘用魚網將5個紙球撥入圈線與隊線之間。"],
+      ["047 傳電","T","物資：顏色瓶｜手牽手排成一線，尾位看導師手勢後以捏手次數傳信號至首位執行。"],
+      ["048 解手","T","物資：無｜全員雙手隨機牽同組員形成手網，不放手解開成手牽手圓形。"],
+      ["049 搶繩","T","物資：繩索｜按高矮編號，喊號碼衝入圈心搶繩帶回己隊隊線且不被拍中。"],
+      ["050 穿鞋","T","物資：鞋子｜全員脫鞋放中央撈亂，哨響衝出找回自己雙鞋穿好綁帶。"],
+      ["051 拋接遊戲","T","物資：長枱、筷子｜手背放2支筷子拋高再用同手接住，成功每次加2支。"],
+      ["052 豆袋投圈","S/T","物資：顏色豆袋、顏色瓶、呼拉圈｜排直線輪流投豆袋穿過2-3米外導師手持的呼拉圈共10次。"],
+      ["053 應接不暇","S/T","物資：氣球｜同時拋起3個氣球（Sparks 2個），用身體拍打不讓任何氣球落地。"],
+      ["054 疊杯","T","物資：速疊杯｜輪流跑向速疊杯疊成4-3-2-1金字塔，拍手後還原擊掌接力。"],
+      ["055 拍蒼蠅(火花密碼)","S","物資：圖片、魚網、長桌｜聽導師喊出 SPARKS 福音字母名稱，用魚網搶拍對應圖片。"],
+      ["056 收買佬","S/T","物資：計分瓶、顏色瓶、膠袋｜按要求收集指定數量物件入膠袋，收買佬跑圈推計分瓶。"],
+      ["057 拍七","T","物資：無｜圍圓圈順序報數，逢7或7的倍數改以拍掌代替，出錯退回隊線。"],
+      ["058 Knock It Down","T","物資：中央球瓶、顏色豆袋｜繞圈1周回起點線，圈線外拋豆袋擊倒中央球瓶。"],
+      ["059 廁紙卷","T","物資：廁紙｜用1卷廁紙不斷開包裹導師全身，再完整卷回廁紙筒還原。"],
+      ["060 平衡遊戲","T","物資：計分瓶、顏色瓶、接力棒｜接力棒橫放2隻手指上走半圈，再手握衝向中央推計分瓶。"],
+      ["061 吹波波","S/T","物資：計分瓶、顏色波｜蹲在綠線後用口將顏色波吹過紅線，再拾球推計分瓶。"],
+      ["062 糖果接力賽","T","物資：計分瓶、手套、膠兜、糖果｜3人接力戴手套跑向中央拆糖紙吃糖，第3人繞瓶推瓶。"],
+      ["063 肩負重任","T","物資：顏色瓶、計分瓶、顏色豆袋｜雙手放背後，左右肩各放1個豆袋繞圈1周推計分瓶。"],
+      ["064 射龍門","T","物資：足球｜每隊5分，喊號碼入圈踢足球射向他隊圈線，被越線扣1分。"],
+      ["065 呼啦圈接力賽","T","物資：計分瓶、顏色瓶、呼拉圈｜3人接力滾動呼拉圈繞圈1周，第3人完成推計分瓶。"],
+      ["066 揀顏色","S/T","物資：骰子｜哨響隨意站到不同顏色線上，導師擲骰子，擲中顏色線全出局。"],
+      ["067 鬥狗","T","物資：無｜蹲下雙手從胯下抓腳踝，用膊頭輕撞使對手失去平衡或出圈。"],
+      ["068 搶尾巴","S/T","物資：顏色帶｜每隊2人背後攝色帶，限時30秒保住自己尾巴同時搶他隊色帶。"],
+      ["069 包剪揼","S/T","物資：顏色瓶｜輪流衝向中央與對手猜包剪揼，猜輸繞隊瓶1周再猜，贏則擊掌接力。"],
+      ["070 艾菲爾鐵塔","T","物資：顏色豆袋、顏色瓶、接力棒｜3人接力在圈內依序疊起顏色瓶、豆袋及垂直接力棒。"],
+      ["071 排次序","T","物資：數字咭｜輪流到中央翻1張牌按1至10順序排列，翻錯反轉放回擊掌換人。"],
+      ["072 Beanbag Shuffle","S/T","物資：計分瓶、顏色豆袋、顏色瓶｜喊號碼跑去取己隊豆袋放己隊顏色瓶上，再推計分瓶。"],
+      ["073 火花火車","S","物資：計分瓶、顏色瓶、接力棒｜5人搭膊成火車繞圈1周，尾位隊員離隊衝中央推計分瓶。"],
+      ["074 短跑接力","S/T","物資：計分瓶、顏色瓶、接力棒｜3人接力棒繞圈跑，第3人持棒用另一隻手推倒計分瓶。"],
+      ["075 筷子夾紙球","S/T","物資：筷子、紙球｜限時1分鐘用筷子從中央每次夾1個紙球放回己隊隊線後。"],
+      ["076 Sparky Balloon Pop","S/T","物資：氣球｜排成一行從頭上及兩腿間向後傳氣球，尾位跑中央坐爆氣球。"],
+      ["077 路不拾遺","S/T","物資：顏色瓶、顏色豆袋、接力棒、顏色帶｜繞圈跑並依指示拾取或放下地上指定物件。"],
+      ["078 豆袋滑翔","S/T","物資：中央瓶、顏色豆袋｜站隊線上將豆袋貼地滑向中央球瓶，最接近一隊勝出。"],
+      ["079 盲人亂點","S/T","物資：眼罩、接力棒、播音機｜音樂響繞圈走，音樂停被矇眼導師接力棒指著的整線出局。"],
+      ["080 直昇機","T","物資：繩綑綿球｜導師在中心低空旋轉繩球，圈線隊員跳起閃避不觸球。"],
+      ["081 空中運球","T","物資：氣球、接力棒、顏色瓶｜一面繞圈走一面用接力棒拍打氣球不落地，繞瓶推計分瓶。"],
+      ["082 搵豆袋","S/T","物資：顏色豆袋、眼罩｜戴眼罩蹲圈內聽隊線隊友提示尋找地上豆袋，最多勝。"],
+      ["083 飛鞋踢樽接力賽","T","物資：顏色瓶、中央球瓶｜繞圈1周回起點線踢出1隻鞋擊倒中央球瓶，未中穿鞋擊掌接力。"],
+      ["084 Sparky Crawl","S","物資：計分瓶、顏色帶｜全隊手掌膝蓋觸地爬向對面顏色線，隊長跑中央推計分瓶。"],
+      ["085 Balloon Battle","S","物資：氣球2個｜對角拉分界繩，限時60秒拍打2個氣球落入他隊三角區地上得分。"],
+      ["086 Basketball Relay","AYM","物資：顏色瓶、中央球瓶、籃球4個｜隊長站中心與圈外隊員依序胸前傳球及彈地傳球。"],
+      ["087 跑八圈","T","物資：顏色瓶、中央球瓶｜按指定8字路線繞過4支顏色瓶，最後衝向中央推計分瓶。"],
+      ["088 Balloon Pop Relay","S/T","物資：顏色瓶、9吋氣球｜3人接力持氣球繞圈1周，第3人跑中央三角區坐爆氣球。"],
+      ["089 太空彩球","T","物資：機械臂、顏色波、袋子、大籃子｜限時60秒用機械臂從中央大籃夾回己隊顏色波。"],
+      ["090 Baseball","AYM","物資：綿球｜紅藍對綠黃分2隊攻守，滾球踢出後跑底線或空中接殺得分。"],
+      ["091 團團轉","S/T","物資：計分瓶、顏色瓶｜繞圈跑並於每個他隊顏色瓶繞1圈，回到己隊繞瓶推計分瓶。"],
+      ["092 耳靈手快","AYM","物資：中央球瓶｜背向中心一字排開，聽導師喊號碼轉身衝中央搶奪中央球瓶。"],
+      ["093 生果拼盤","S/T","物資：計分瓶、顏色瓶、道具生果｜先鬥快推瓶選生果，再依指示卡身體部位運生果繞圈。"],
+      ["094 鶴立雞群","T","物資：計分瓶、顏色瓶、顏色豆袋｜將豆袋放在一隻腳掌上單腳跳或走繞圈1周推計分瓶。"],
+      ["095 一擊即中接力賽","T","物資：中央球瓶、顏色豆袋、膠盆、乒乓球｜繞圈拋豆袋擊中央瓶（或膠盆接乒乓球接力）。"],
+      ["096 小心地雷","S/T","物資：豆袋、球瓶、眼罩｜記住10秒地雷位置後戴眼罩從綠線穿越地雷陣至紅線。"],
+      ["097 三項鐵人接力賽","S/T","物資：豆袋、球瓶｜每隊3人自定次序分別完成三個指定項目（如頭頂豆袋、倒後行）。"],
+      ["098 三人耐力賽","S/T","物資：豆袋、接力棒、計分瓶｜3人接力完成取豆袋、頭頂豆袋及立竿見影推計分瓶。"],
+      ["099 混亂接力 123","S/T","物資：計分瓶、顏色瓶｜3位隊員須以3種完全不同的動作方式繞圈1周接力推瓶。"],
+      ["100 火花仔搶豆袋","S","物資：計分瓶、顏色瓶、豆袋｜聽導師喊號碼衝入小三角拾豆袋，繞瓶後推倒計分瓶。"],
+      ["101 拾豆袋","S","物資：計分瓶、顏色瓶、豆袋｜沿圓圈線跑拾取己隊顏色豆袋，繞過起點線顏色瓶推計分瓶。"],
+      ["102 猜猜畫畫","T","物資：問題紙、筆、大紙｜不說話不寫字，用畫畫讓隊友最快猜出題目舉手回答。"],
+      ["103 宣教之路","T","物資：計分瓶、顏色瓶、籃、紙球50個｜會眾拋紙球入牧師籃中，集齊交二人三足宣教士繞圈推瓶。"],
+      ["104 杯子塔","T","物資：速疊杯｜輪流跑去鄰隊起點線取1隻杯到中央疊高，限時2分鐘最高勝。"],
+      ["105 亂中有序","T","物資：速疊杯｜喊號碼跑去把倒轉分散的12隻速疊杯快速疊成一條再推計分瓶。"],
+      ["106 穿越呼啦圈","T","物資：計分瓶、氣球、呼拉圈｜排直線輪流用手拍打氣球穿過3米外垂直呼拉圈。"],
+      ["107 出出入入","T","物資：顏色瓶、中央球瓶｜交替進出中央三角區與外圍顏色瓶繞圈，最後觸摸計分瓶頂。"],
+      ["108 猜猜他/她是誰","S/T","物資：紙、筆｜代表看聖經人物名做動作不說話，隊友將答案寫在紙上舉手。"],
+      ["109 腳仔包剪揼","S/T","物資：顏色瓶｜用雙腳開合代替包剪揼對決，猜贏擊掌接力，猜輸繞隊瓶1周。"],
+      ["110 骰子 Rabbit Hunt","T","物資：無｜全隊預先商議五次出拳順序，哨響全隊同時出相同包剪揼對決。"],
+      ["111 看誰說出名字快而準","T","物資：無｜背對背站小三角邊線，喊號碼轉身最快喊出對手同號隊員名字勝。"],
+      ["112 猜猜聖經經卷名稱","T","物資：無｜各隊選定四字聖經經卷名，每人同時喊其中一字讓其餘三隊搶猜。"],
+      ["113 人肉過三關","T","物資：無｜兩隊各派3人輪流站入九宮格位置連成一線，觀賽者不可作聲提示。"]
+    ];
+
+    const DEFAULT_GAMES = RAW_GAMES.map(item => ({ name: item[0], cat: item[1], desc: item[2] }));
+
+    const FIXED_ROWS = [
+      { key: "attendance", label: "出席分數", sub: "準時與全隊出席" },
+      { key: "handbook", label: "聖經問答", sub: "問答與金句背誦" },
+      { key: "song", label: "詩歌敬拜", sub: "投入歌唱與秩序" }
+    ];
+
+    let state = {
+      date: new Date().toISOString().slice(0, 10),
+      autoClear: false,
+      fixedScores: {
+        attendance: { red: "", blue: "", green: "", yellow: "" },
+        handbook: { red: "", blue: "", green: "", yellow: "" },
+        song: { red: "", blue: "", green: "", yellow: "" }
+      },
+      games: [
+        { name: "001 拋豆袋", scores: { red: "", blue: "", green: "", yellow: "" } },
+        { name: "055 拍蒼蠅(火花密碼)", scores: { red: "", blue: "", green: "", yellow: "" } },
+        { name: "068 搶尾巴", scores: { red: "", blue: "", green: "", yellow: "" } }
+      ],
+      bonusLogs: [],
+      bonusButtons: { plus1: 5, plus2: 10, minus1: 5, minus2: 10 },
+      rankPoints: [40, 30, 20, 10],
+      customGames: [],
+      googleForm: {
+        url: DEFAULT_GFORM_URL,
+        entryDate: "", entryRed: "", entryBlue: "", entryGreen: "", entryYellow: "", entryNotes: "",
+        splitDate: true
+      }
+    };
+
+    let activeGameIndex = 0;
+    let selectedGameCategory = "全部";
+    let tempRankSelection = { red: null, blue: null, green: null, yellow: null };
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("awana_ssp_scoreboard_v7") || localStorage.getItem("awana_ssp_scoreboard_v6");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          // 若舊資料仍為舊預設 [100,80,60,40]，升級為新預設 [40,30,20,10]
+          const isOldDefaultRanks = Array.isArray(parsed.rankPoints) && parsed.rankPoints.join(",") === "100,80,60,40";
+          state = {
+            ...state, ...parsed,
+            rankPoints: isOldDefaultRanks ? [40, 30, 20, 10] : (parsed.rankPoints || [40, 30, 20, 10]),
+            bonusButtons: { ...state.bonusButtons, ...(parsed.bonusButtons || {}) },
+            googleForm: {
+              ...state.googleForm, ...(parsed.googleForm || {}),
+              url: (parsed.googleForm && parsed.googleForm.url) ? parsed.googleForm.url : DEFAULT_GFORM_URL
+            }
+          };
+        }
+      } catch (e) {}
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toastMsg");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    const menuBtn = document.getElementById("menuToggleBtn");
+    const menuDrawer = document.getElementById("menuDrawer");
+    const menuBackdrop = document.getElementById("menuBackdrop");
+
+    function toggleMenu(forceState) {
+      const willOpen = typeof forceState === "boolean" ? forceState : !menuDrawer.classList.contains("open");
+      menuDrawer.classList.toggle("open", willOpen);
+      menuBackdrop.classList.toggle("open", willOpen);
+      menuBtn.setAttribute("aria-expanded", String(willOpen));
+    }
+
+    menuBtn.addEventListener("click", (e) => { e.stopPropagation(); toggleMenu(); });
+    menuBackdrop.addEventListener("click", () => toggleMenu(false));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        toggleMenu(false);
+        document.querySelectorAll(".modal-overlay.open").forEach(m => m.classList.remove("open"));
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function renderBonusButtonsGrid() {
+      const grid = document.getElementById("bonusTeamsGrid");
+      const { plus1, plus2, minus1, minus2 } = state.bonusButtons;
+      grid.innerHTML = TEAMS.map(team => `
+        <div class="bonus-team-col ${team}">
+          <div class="bonus-col-head">
+            <span>${TEAM_NAMES[team]}</span>
+            <span class="bonus-net" id="bonus-net-${team}">0</span>
+          </div>
+          <div class="delta-btn-pair">
+            <button type="button" class="delta-btn plus" onclick="applyBonus('${team}', ${plus1})">+${plus1}</button>
+            <button type="button" class="delta-btn plus high" onclick="applyBonus('${team}', ${plus2})">+${plus2}</button>
+          </div>
+          <div class="delta-btn-pair">
+            <button type="button" class="delta-btn minus" onclick="applyBonus('${team}', -${minus1})">-${minus1}</button>
+            <button type="button" class="delta-btn minus high" onclick="applyBonus('${team}', -${minus2})">-${minus2}</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("scoreTableBody");
+      let html = "";
+      FIXED_ROWS.forEach(row => {
+        html += `<tr>
+          <td class="col-item"><span class="item-label-main">${row.label}</span><span class="item-label-sub">${row.sub}</span></td>
+          ${TEAMS.map(t => `<td class="col-team td-${t}"><input type="number" inputmode="numeric" class="score-input" value="${state.fixedScores[row.key][t]}" placeholder="0" oninput="updateFixedScore('${row.key}', '${t}', this.value)" /></td>`).join("")}
+        </tr>`;
+      });
+      const canDeleteGame = state.games.length > 1;
+      state.games.forEach((g, idx) => {
+        const displayTitle = g.name ? g.name : "點擊選擇/輸入";
+        html += `<tr>
+          <td class="col-item">
+            <div class="game-row-cell">
+              <button type="button" class="game-pick-btn" onclick="openGameModal(${idx})">
+                <span class="item-label-main">GAME ${idx + 1} ▾</span>
+                <span class="item-label-sub">${escapeHtml(displayTitle)}</span>
+              </button>
+              <button type="button" class="edit-game-btn" title="修改 GAME ${idx + 1} 名稱" onclick="promptEditGameName(${idx})">✏️</button>
+              ${canDeleteGame ? `<button type="button" class="del-game-btn" title="刪除 GAME ${idx + 1}" aria-label="刪除 GAME ${idx + 1}" onclick="deleteGameRow(${idx})">✕</button>` : ""}
+            </div>
+          </td>
+          ${TEAMS.map(t => `<td class="col-team td-${t}"><input type="number" inputmode="numeric" class="score-input" value="${g.scores[t]}" placeholder="0" oninput="updateGameScore(${idx}, '${t}', this.value)" /></td>`).join("")}
+        </tr>`;
+      });
+      tbody.innerHTML = html;
+      document.getElementById("menuGameCount").textContent = state.games.length;
+      document.getElementById("menuDbCount").textContent = (DEFAULT_GAMES.length + state.customGames.length) + " 款";
+      recalculateAll();
+    }
+
+    function promptEditGameName(idx) {
+      const current = state.games[idx].name || "";
+      const next = prompt(`請輸入 GAME ${idx + 1} 名稱：`, current);
+      if (next !== null) {
+        state.games[idx].name = next.trim();
+        saveState();
+        renderTable();
+        showToast(`已更新 GAME ${idx + 1} 名稱`);
+      }
+    }
+
+    function updateFixedScore(key, team, val) { state.fixedScores[key][team] = val; saveState(); recalculateAll(); }
+    function updateGameScore(idx, team, val) { state.games[idx].scores[team] = val; saveState(); recalculateAll(); }
+
+    function applyBonus(team, delta) {
+      const reason = document.getElementById("bonusReasonSelect").value;
+      const timeStr = new Date().toTimeString().slice(0, 5);
+      state.bonusLogs.unshift({ id: Date.now() + Math.random(), team, delta, reason, time: timeStr });
+      saveState();
+      recalculateAll();
+      showToast(`${TEAM_NAMES[team]} ${delta > 0 ? "+" + delta : delta} 分`);
+    }
+
+    function removeBonusLog(id) {
+      state.bonusLogs = state.bonusLogs.filter(item => item.id !== id);
+      saveState();
+      recalculateAll();
+      renderBonusLogs();
+      showToast("已撤銷紀錄");
+    }
+
+    function recalculateAll() {
+      const bonusSums = { red: 0, blue: 0, green: 0, yellow: 0 };
+      state.bonusLogs.forEach(log => { bonusSums[log.team] += Number(log.delta) || 0; });
+      const totals = { red: 0, blue: 0, green: 0, yellow: 0 };
+      TEAMS.forEach(t => {
+        let sum = 0;
+        FIXED_ROWS.forEach(r => { sum += Number(state.fixedScores[r.key][t]) || 0; });
+        state.games.forEach(g => { sum += Number(g.scores[t]) || 0; });
+        sum += bonusSums[t];
+        totals[t] = sum;
+        const netStr = bonusSums[t] > 0 ? `+${bonusSums[t]}` : `${bonusSums[t]}`;
+        const netEl = document.getElementById(`bonus-net-${t}`);
+        if (netEl) netEl.textContent = netStr;
+        document.getElementById(`foot-bonus-${t}`).textContent = netStr;
+        document.getElementById(`foot-total-${t}`).textContent = sum;
+        document.getElementById(`top-total-${t}`).textContent = sum;
+      });
+      const sortedValues = [...TEAMS].map(t => totals[t]).sort((a, b) => b - a);
+      const hasAnyScore = sortedValues[0] !== 0 || sortedValues[3] !== 0;
+      TEAMS.forEach(t => {
+        const rankNum = sortedValues.indexOf(totals[t]) + 1;
+        const rankLabel = hasAnyScore ? `第 ${rankNum} 名` : "-";
+        document.getElementById(`foot-rank-${t}`).textContent = rankLabel;
+        const topRankEl = document.getElementById(`top-rank-${t}`);
+        const cardEl = document.getElementById(`card-${t}`);
+        topRankEl.textContent = rankLabel;
+        topRankEl.classList.toggle("rank-1", hasAnyScore && rankNum === 1);
+        cardEl.classList.toggle("leader", hasAnyScore && rankNum === 1);
+      });
+      document.getElementById("bonusLogCount").textContent = state.bonusLogs.length;
+    }
+
+    function addGameRow() {
+      toggleMenu(false);
+      state.games.push({ name: "", scores: { red: "", blue: "", green: "", yellow: "" } });
+      saveState();
+      renderTable();
+      showToast(`已新增 GAME ${state.games.length}`);
+    }
+
+    function deleteGameRow(idx) {
+      if (state.games.length <= 1) {
+        showToast("至少需保留 1 局 GAME");
+        return;
+      }
+      const removedName = state.games[idx].name || `GAME ${idx + 1}`;
+      state.games.splice(idx, 1);
+      saveState();
+      closeModal("gameModal");
+      renderTable();
+      showToast(`已刪除 ${removedName}`);
+    }
+
+    function openModal(id) { toggleMenu(false); document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    function openBonusEditModal() {
+      document.getElementById("quickPlus1").value = state.bonusButtons.plus1;
+      document.getElementById("quickPlus2").value = state.bonusButtons.plus2;
+      document.getElementById("quickMinus1").value = state.bonusButtons.minus1;
+      document.getElementById("quickMinus2").value = state.bonusButtons.minus2;
+      openModal("bonusEditModal");
+    }
+
+    function applyBonusPreset(p1, p2, m1, m2) {
+      document.getElementById("quickPlus1").value = p1;
+      document.getElementById("quickPlus2").value = p2;
+      document.getElementById("quickMinus1").value = m1;
+      document.getElementById("quickMinus2").value = m2;
+    }
+
+    function saveQuickBonusSettings() {
+      state.bonusButtons = {
+        plus1: Math.max(1, Number(document.getElementById("quickPlus1").value) || 5),
+        plus2: Math.max(1, Number(document.getElementById("quickPlus2").value) || 10),
+        minus1: Math.max(1, Number(document.getElementById("quickMinus1").value) || 5),
+        minus2: Math.max(1, Number(document.getElementById("quickMinus2").value) || 10)
+      };
+      saveState();
+      renderBonusButtonsGrid();
+      recalculateAll();
+      closeModal("bonusEditModal");
+      showToast("已更新加減分按鈕");
+    }
+
+    function openGameModal(idx) {
+      activeGameIndex = idx;
+      const g = state.games[idx];
+      document.getElementById("gameModalTitle").textContent = `GAME ${idx + 1}：${g.name || "設定名稱與名次"}`;
+      document.getElementById("customGameNameInput").value = g.name || "";
+      tempRankSelection = { red: null, blue: null, green: null, yellow: null };
+      renderRankAssignGrid();
+      renderCategoryPills();
+      renderGameList();
+      const delWrap = document.getElementById("modalDeleteGameWrap");
+      delWrap.innerHTML = state.games.length > 1
+        ? `<button type="button" class="primary-action-btn" style="width:100%; background:#fee2e2; color:#dc2626; border:1px solid #fca5a5;" onclick="deleteGameRow(${idx})">🗑️ 刪除此回合 (GAME ${idx + 1})</button>`
+        : "";
+      openModal("gameModal");
+    }
+
+    function saveCustomGameRowName() {
+      const val = document.getElementById("customGameNameInput").value.trim();
+      state.games[activeGameIndex].name = val;
+      saveState();
+      renderTable();
+      document.getElementById("gameModalTitle").textContent = `GAME ${activeGameIndex + 1}：${val || "未命名"}`;
+      showToast(`已儲存 GAME ${activeGameIndex + 1} 名稱`);
+    }
+
+    function renderRankAssignGrid() {
+      const container = document.getElementById("rankAssignGrid");
+      const pts = state.rankPoints;
+      container.innerHTML = TEAMS.map(t => `
+        <div class="rank-row">
+          <span style="font-size:12px; font-weight:800; color:var(--${t}-main);">${TEAM_NAMES[t]}</span>
+          ${[0, 1, 2, 3].map(rIdx => `
+            <button type="button" class="rank-btn ${tempRankSelection[t] === rIdx ? "selected" : ""}"
+              onclick="selectTeamRank('${t}', ${rIdx})">${rIdx + 1}st (${pts[rIdx]})</button>
+          `).join("")}
+        </div>
+      `).join("");
+    }
+
+    function selectTeamRank(team, rankIdx) {
+      tempRankSelection[team] = tempRankSelection[team] === rankIdx ? null : rankIdx;
+      renderRankAssignGrid();
+    }
+
+    function applyRankScoresToGame() {
+      let applied = false;
+      TEAMS.forEach(t => {
+        if (tempRankSelection[t] !== null) {
+          state.games[activeGameIndex].scores[t] = String(state.rankPoints[tempRankSelection[t]]);
+          applied = true;
+        }
+      });
+      if (!applied) { showToast("請先點選各隊名次"); return; }
+      const typedName = document.getElementById("customGameNameInput").value.trim();
+      state.games[activeGameIndex].name = typedName;
+      saveState();
+      renderTable();
+      closeModal("gameModal");
+      showToast(`已套用 GAME ${activeGameIndex + 1} 名次分數`);
+    }
+
+    function renderCategoryPills() {
+      const cats = ["全部", "S/T", "S", "T", "AYM"];
+      document.getElementById("gameCatPills").innerHTML = cats.map(c => `
+        <button type="button" class="cat-pill ${selectedGameCategory === c ? "active" : ""}"
+          onclick="setGameCategory('${c}')">${c === "全部" ? "全部 (113)" : c}</button>
+      `).join("");
+    }
+
+    function setGameCategory(cat) { selectedGameCategory = cat; renderCategoryPills(); renderGameList(); }
+
+    function renderGameList() {
+      const q = document.getElementById("gameSearchInput").value.trim().toLowerCase();
+      const allGames = [...state.customGames, ...DEFAULT_GAMES];
+      const filtered = allGames.filter(g => {
+        const matchCat = selectedGameCategory === "全部" || g.cat === selectedGameCategory;
+        const matchText = !q || g.name.toLowerCase().includes(q) || (g.desc && g.desc.toLowerCase().includes(q));
+        return matchCat && matchText;
+      });
+      const listEl = document.getElementById("gameListContainer");
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div style="text-align:center; padding:20px; color:var(--ink-muted);">找不到符合的遊戲</div>`;
+        return;
+      }
+      listEl.innerHTML = filtered.map(g => `
+        <div class="game-item-card" onclick="pickGameName('${escapeHtml(g.name)}')">
+          <div class="game-item-top">
+            <span style="font-size:14px; font-weight:800;">${escapeHtml(g.name)}</span>
+            <span class="tag-pill">${escapeHtml(g.cat)}</span>
+          </div>
+          <div class="game-rule-line">${escapeHtml(g.desc || "")}</div>
+        </div>
+      `).join("");
+    }
+
+    function pickGameName(name) {
+      state.games[activeGameIndex].name = name;
+      document.getElementById("customGameNameInput").value = name;
+      saveState();
+      renderTable();
+      document.getElementById("gameModalTitle").textContent = `GAME ${activeGameIndex + 1}：${name}`;
+      showToast(`已選取「${name}」`);
+    }
+
+    function openBonusLogModal() { renderBonusLogs(); openModal("bonusLogModal"); }
+
+    function renderBonusLogs() {
+      const container = document.getElementById("bonusLogContainer");
+      if (state.bonusLogs.length === 0) {
+        container.innerHTML = `<div style="text-align:center; padding:24px; color:var(--ink-muted);">尚無額外加減分紀錄</div>`;
+        return;
+      }
+      container.innerHTML = state.bonusLogs.map(log => `
+        <div class="log-item">
+          <div>
+            <strong style="color:var(--${log.team}-main);">${TEAM_NAMES[log.team]}</strong>
+            <strong style="color:${log.delta > 0 ? "#16a34a" : "#dc2626"}; margin:0 4px;">${log.delta > 0 ? "+" + log.delta : log.delta}</strong>
+            <span style="color:var(--ink-muted);">${escapeHtml(log.reason.replace("事由：", ""))} (${log.time})</span>
+          </div>
+          <button type="button" class="mini-btn" style="color:#dc2626;" onclick="removeBonusLog(${log.id})">撤銷</button>
+        </div>
+      `).join("");
+    }
+
+    function buildSummaryReport() {
+      const totals = {
+        red: document.getElementById("foot-total-red").textContent,
+        blue: document.getElementById("foot-total-blue").textContent,
+        green: document.getElementById("foot-total-green").textContent,
+        yellow: document.getElementById("foot-total-yellow").textContent
+      };
+      const bonusNets = {
+        red: document.getElementById("foot-bonus-red").textContent,
+        blue: document.getElementById("foot-bonus-blue").textContent,
+        green: document.getElementById("foot-bonus-green").textContent,
+        yellow: document.getElementById("foot-bonus-yellow").textContent
+      };
+      const ranks = {
+        red: document.getElementById("foot-rank-red").textContent,
+        blue: document.getElementById("foot-rank-blue").textContent,
+        green: document.getElementById("foot-rank-green").textContent,
+        yellow: document.getElementById("foot-rank-yellow").textContent
+      };
+      const gameLines = state.games.map((g, i) =>
+        `GAME ${i + 1} (${g.name || "未命名"}): 紅${g.scores.red || 0} / 藍${g.scores.blue || 0} / 綠${g.scores.green || 0} / 黃${g.scores.yellow || 0}`
+      ).join("\n");
+      return [
+        `【深水埗崇真堂 Awana 每週戰報】`,
+        `日期：${state.date}`,
+        `🔴 紅隊：${totals.red} 分 (${ranks.red})｜額外加減分：${bonusNets.red}`,
+        `🔵 藍隊：${totals.blue} 分 (${ranks.blue})｜額外加減分：${bonusNets.blue}`,
+        `🟢 綠隊：${totals.green} 分 (${ranks.green})｜額外加減分：${bonusNets.green}`,
+        `🟡 黃隊：${totals.yellow} 分 (${ranks.yellow})｜額外加減分：${bonusNets.yellow}`,
+        `--- 各局明細 ---`,
+        gameLines,
+        `額外加減分總分：紅 ${bonusNets.red} / 藍 ${bonusNets.blue} / 綠 ${bonusNets.green} / 黃 ${bonusNets.yellow}`
+      ].join("\n");
+    }
+
+    function shareToWhatsApp() {
+      toggleMenu(false);
+      const report = buildSummaryReport();
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(report)}`;
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+    }
+
+    function normalizeEntryId(raw) {
+      const clean = (raw || "").trim().replace(/_(year|month|day)$/i, "");
+      if (!clean) return "";
+      return clean.startsWith("entry.") ? clean : `entry.${clean}`;
+    }
+
+    function buildGoogleFormPrefillUrl() {
+      const baseUrl = (document.getElementById("gfUrl")?.value || state.googleForm.url || DEFAULT_GFORM_URL).trim().split("?")[0];
+      const entryDate = normalizeEntryId(document.getElementById("gfEntryDate")?.value ?? state.googleForm.entryDate);
+      const entryRed = normalizeEntryId(document.getElementById("gfEntryRed")?.value ?? state.googleForm.entryRed);
+      const entryBlue = normalizeEntryId(document.getElementById("gfEntryBlue")?.value ?? state.googleForm.entryBlue);
+      const entryGreen = normalizeEntryId(document.getElementById("gfEntryGreen")?.value ?? state.googleForm.entryGreen);
+      const entryYellow = normalizeEntryId(document.getElementById("gfEntryYellow")?.value ?? state.googleForm.entryYellow);
+      const entryNotes = normalizeEntryId(document.getElementById("gfEntryNotes")?.value ?? state.googleForm.entryNotes);
+      const splitDate = document.getElementById("gfSplitDate") ? document.getElementById("gfSplitDate").checked : (state.googleForm.splitDate !== false);
+
+      const params = new URLSearchParams();
+      params.set("usp", "pp_url");
+
+      if (entryDate && state.date) {
+        if (splitDate && /^\d{4}-\d{2}-\d{2}$/.test(state.date)) {
+          const [yyyy, mm, dd] = state.date.split("-");
+          params.set(`${entryDate}_year`, yyyy);
+          params.set(`${entryDate}_month`, String(Number(mm)));
+          params.set(`${entryDate}_day`, String(Number(dd)));
+        }
+        params.set(entryDate, state.date);
+      }
+
+      if (entryRed) params.set(entryRed, document.getElementById("foot-total-red").textContent);
+      if (entryBlue) params.set(entryBlue, document.getElementById("foot-total-blue").textContent);
+      if (entryGreen) params.set(entryGreen, document.getElementById("foot-total-green").textContent);
+      if (entryYellow) params.set(entryYellow, document.getElementById("foot-total-yellow").textContent);
+      if (entryNotes) params.set(entryNotes, buildSummaryReport());
+
+      const hasAnyEntry = Boolean(entryDate || entryRed || entryBlue || entryGreen || entryYellow);
+      return { fullUrl: `${baseUrl}?${params.toString()}`, hasAnyEntry };
+    }
+
+    function updatePrefillUrlPreview() {
+      const { fullUrl, hasAnyEntry } = buildGoogleFormPrefillUrl();
+      const debugEl = document.getElementById("gfUrlDebugPreview");
+      const warnEl = document.getElementById("gfMissingEntryWarning");
+      if (debugEl) debugEl.textContent = "預填網址預覽：" + fullUrl;
+      if (warnEl) warnEl.style.display = hasAnyEntry ? "none" : "block";
+    }
+
+    function openGoogleFormModal() {
+      document.getElementById("gformPrefillSummary").textContent = buildSummaryReport();
+      document.getElementById("gfUrl").value = state.googleForm.url || DEFAULT_GFORM_URL;
+      document.getElementById("gfEntryDate").value = state.googleForm.entryDate || "";
+      document.getElementById("gfEntryRed").value = state.googleForm.entryRed || "";
+      document.getElementById("gfEntryBlue").value = state.googleForm.entryBlue || "";
+      document.getElementById("gfEntryGreen").value = state.googleForm.entryGreen || "";
+      document.getElementById("gfEntryYellow").value = state.googleForm.entryYellow || "";
+      document.getElementById("gfEntryNotes").value = state.googleForm.entryNotes || "";
+      document.getElementById("gfSplitDate").checked = state.googleForm.splitDate !== false;
+      updatePrefillUrlPreview();
+      openModal("googleFormModal");
+    }
+
+    function parsePrefillLink() {
+      const rawUrl = document.getElementById("gfPrefillSampleUrl").value.trim();
+      if (!rawUrl) { showToast("請先貼上 Google Form 預先填寫的連結"); return; }
+      try {
+        const u = new URL(rawUrl);
+        const orderedBaseEntries = [];
+        let hasDateParts = false;
+
+        for (const [k] of u.searchParams.entries()) {
+          if (k.startsWith("entry.")) {
+            if (/_(year|month|day)$/i.test(k)) hasDateParts = true;
+            const baseKey = k.replace(/_(year|month|day)$/i, "");
+            if (!orderedBaseEntries.includes(baseKey)) {
+              orderedBaseEntries.push(baseKey);
+            }
+          }
+        }
+
+        if (orderedBaseEntries.length === 0) {
+          showToast("找不到 entry 欄位！請確認已先在表單內填寫測試值再按「取得連結」");
+          return;
+        }
+
+        document.getElementById("gfUrl").value = `${u.origin}${u.pathname}`;
+        if (orderedBaseEntries[0]) document.getElementById("gfEntryDate").value = orderedBaseEntries[0];
+        if (orderedBaseEntries[1]) document.getElementById("gfEntryRed").value = orderedBaseEntries[1];
+        if (orderedBaseEntries[2]) document.getElementById("gfEntryBlue").value = orderedBaseEntries[2];
+        if (orderedBaseEntries[3]) document.getElementById("gfEntryGreen").value = orderedBaseEntries[3];
+        if (orderedBaseEntries[4]) document.getElementById("gfEntryYellow").value = orderedBaseEntries[4];
+        if (orderedBaseEntries[5]) document.getElementById("gfEntryNotes").value = orderedBaseEntries[5];
+        document.getElementById("gfSplitDate").checked = hasDateParts;
+
+        saveGoogleFormConfig();
+        updatePrefillUrlPreview();
+        showToast(`✅ 成功綁定 ${orderedBaseEntries.length} 個欄位！`);
+      } catch (e) {
+        showToast("網址格式無效，請複製完整的 https://docs.google.com/... 連結");
+      }
+    }
+
+    function saveGoogleFormConfig() {
+      state.googleForm = {
+        url: document.getElementById("gfUrl").value.trim().split("?")[0] || DEFAULT_GFORM_URL,
+        entryDate: normalizeEntryId(document.getElementById("gfEntryDate").value),
+        entryRed: normalizeEntryId(document.getElementById("gfEntryRed").value),
+        entryBlue: normalizeEntryId(document.getElementById("gfEntryBlue").value),
+        entryGreen: normalizeEntryId(document.getElementById("gfEntryGreen").value),
+        entryYellow: normalizeEntryId(document.getElementById("gfEntryYellow").value),
+        entryNotes: normalizeEntryId(document.getElementById("gfEntryNotes").value),
+        splitDate: document.getElementById("gfSplitDate").checked
+      };
+      saveState();
+      updatePrefillUrlPreview();
+      showToast("Google Form 設定已儲存");
+    }
+
+    function copyReportText() {
+      const text = buildSummaryReport();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast("已複製戰報文字！"));
+      }
+    }
+
+    function launchGoogleForm() {
+      saveGoogleFormConfig();
+      const { fullUrl, hasAnyEntry } = buildGoogleFormPrefillUrl();
+      if (!hasAnyEntry) {
+        showToast("請先在上方貼上「預先填寫的連結」以綁定欄位！");
+        return;
+      }
+      window.open(fullUrl, "_blank", "noopener,noreferrer");
+    }
+
+    function openSettingsModal() {
+      document.getElementById("setPlus1").value = state.bonusButtons.plus1;
+      document.getElementById("setPlus2").value = state.bonusButtons.plus2;
+      document.getElementById("setMinus1").value = state.bonusButtons.minus1;
+      document.getElementById("setMinus2").value = state.bonusButtons.minus2;
+      document.getElementById("rankPt1").value = state.rankPoints[0];
+      document.getElementById("rankPt2").value = state.rankPoints[1];
+      document.getElementById("rankPt3").value = state.rankPoints[2];
+      document.getElementById("rankPt4").value = state.rankPoints[3];
+      openModal("settingsModal");
+    }
+
+    function addCustomGameToDb() {
+      const name = document.getElementById("newGameName").value.trim();
+      const cat = document.getElementById("newGameCat").value;
+      const desc = document.getElementById("newGameDesc").value.trim();
+      if (!name) { showToast("請輸入編號與遊戲名稱"); return; }
+      state.customGames.unshift({ name, cat, desc });
+      document.getElementById("newGameName").value = "";
+      document.getElementById("newGameDesc").value = "";
+      saveState();
+      renderTable();
+      showToast(`已新增「${name}」`);
+    }
+
+    function saveAllSettings() {
+      state.bonusButtons = {
+        plus1: Math.max(1, Number(document.getElementById("setPlus1").value) || 5),
+        plus2: Math.max(1, Number(document.getElementById("setPlus2").value) || 10),
+        minus1: Math.max(1, Number(document.getElementById("setMinus1").value) || 5),
+        minus2: Math.max(1, Number(document.getElementById("setMinus2").value) || 10)
+      };
+      state.rankPoints = [
+        Number(document.getElementById("rankPt1").value) || 40,
+        Number(document.getElementById("rankPt2").value) || 30,
+        Number(document.getElementById("rankPt3").value) || 20,
+        Number(document.getElementById("rankPt4").value) || 10
+      ];
+      saveState();
+      renderBonusButtonsGrid();
+      recalculateAll();
+      closeModal("settingsModal");
+      showToast("所有設定已儲存");
+    }
+
+    function exportToExcel() {
+      toggleMenu(false);
+      if (typeof XLSX === "undefined") { showToast("Excel 模組載入中"); return; }
+
+      const mainRows = [
+        ["深水埗崇真堂 Awana 每週分數記錄表", "", "", "", ""],
+        ["聚會日期", state.date, "", "", ""],
+        [],
+        ["計分項目", "紅隊", "藍隊", "綠隊", "黃隊"]
+      ];
+      FIXED_ROWS.forEach(r => {
+        mainRows.push([
+          r.label,
+          Number(state.fixedScores[r.key].red) || 0,
+          Number(state.fixedScores[r.key].blue) || 0,
+          Number(state.fixedScores[r.key].green) || 0,
+          Number(state.fixedScores[r.key].yellow) || 0
+        ]);
+      });
+      state.games.forEach((g, idx) => {
+        mainRows.push([
+          `GAME ${idx + 1} (${g.name || "未命名"})`,
+          Number(g.scores.red) || 0,
+          Number(g.scores.blue) || 0,
+          Number(g.scores.green) || 0,
+          Number(g.scores.yellow) || 0
+        ]);
+      });
+      mainRows.push([
+        "額外加減分",
+        Number(document.getElementById("foot-bonus-red").textContent) || 0,
+        Number(document.getElementById("foot-bonus-blue").textContent) || 0,
+        Number(document.getElementById("foot-bonus-green").textContent) || 0,
+        Number(document.getElementById("foot-bonus-yellow").textContent) || 0
+      ]);
+      mainRows.push([
+        "TOTAL 總分",
+        Number(document.getElementById("foot-total-red").textContent) || 0,
+        Number(document.getElementById("foot-total-blue").textContent) || 0,
+        Number(document.getElementById("foot-total-green").textContent) || 0,
+        Number(document.getElementById("foot-total-yellow").textContent) || 0
+      ]);
+      mainRows.push([
+        "最終排名",
+        document.getElementById("foot-rank-red").textContent,
+        document.getElementById("foot-rank-blue").textContent,
+        document.getElementById("foot-rank-green").textContent,
+        document.getElementById("foot-rank-yellow").textContent
+      ]);
+
+      const bonusRows = [
+        ["深水埗崇真堂 Awana 額外加減分明細", "", "", ""],
+        ["聚會日期", state.date, "", ""],
+        [],
+        ["時間", "隊伍", "加減分", "事由"]
+      ];
+
+      if (state.bonusLogs.length === 0) {
+        bonusRows.push(["-", "本週無額外加減分紀錄", 0, "-"]);
+      } else {
+        [...state.bonusLogs].reverse().forEach(log => {
+          bonusRows.push([
+            log.time || "-",
+            TEAM_NAMES[log.team] || log.team,
+            Number(log.delta) || 0,
+            (log.reason || "").replace(/^事由：/, "")
+          ]);
+        });
+      }
+
+      bonusRows.push([]);
+      bonusRows.push(["各隊額外加減分小計", "", "", ""]);
+      TEAMS.forEach(t => {
+        const teamSum = state.bonusLogs
+          .filter(l => l.team === t)
+          .reduce((acc, cur) => acc + (Number(cur.delta) || 0), 0);
+        bonusRows.push([TEAM_NAMES[t], "", teamSum, ""]);
+      });
+
+      const wb = XLSX.utils.book_new();
+      const wsMain = XLSX.utils.aoa_to_sheet(mainRows);
+      wsMain["!cols"] = [{ wch: 30 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }];
+      XLSX.utils.book_append_sheet(wb, wsMain, "Awana分數表");
+
+      const wsBonus = XLSX.utils.aoa_to_sheet(bonusRows);
+      wsBonus["!cols"] = [{ wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 30 }];
+      XLSX.utils.book_append_sheet(wb, wsBonus, "額外加減分明細");
+
+      XLSX.writeFile(wb, `Awana分數記錄_${state.date}.xlsx`);
+      showToast("已匯出 Excel（含額外加減分明細）");
+      if (state.autoClear) setTimeout(() => executeResetScores(true), 600);
+    }
+
+    function toggleFullscreen() {
+      toggleMenu(false);
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => showToast("iPhone Safari 請點分享 → 加入主畫面"));
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    function openConfirmResetModal() { openModal("confirmResetModal"); }
+
+    function executeResetScores(silent = false) {
+      FIXED_ROWS.forEach(r => { state.fixedScores[r.key] = { red: "", blue: "", green: "", yellow: "" }; });
+      state.games.forEach(g => { g.scores = { red: "", blue: "", green: "", yellow: "" }; });
+      state.bonusLogs = [];
+      saveState();
+      renderTable();
+      closeModal("confirmResetModal");
+      if (!silent) showToast("已清除所有分數資料");
+    }
+
+    function init() {
+      loadState();
+      const dateInput = document.getElementById("sessionDate");
+      dateInput.value = state.date;
+      dateInput.addEventListener("change", (e) => { state.date = e.target.value; saveState(); });
+      const autoClearEl = document.getElementById("autoClearToggle");
+      autoClearEl.checked = !!state.autoClear;
+      autoClearEl.addEventListener("change", (e) => { state.autoClear = e.target.checked; saveState(); });
+      renderBonusButtonsGrid();
+      renderTable();
+    }
+
+    init();
+  </script>
+</body>
+</html>
