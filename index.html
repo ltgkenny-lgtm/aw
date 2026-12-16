@@ -806,9 +806,9 @@
         spirit: { red: "", blue: "", green: "", yellow: "" }
       },
       games: [
-        { name: "001 拋豆袋", scores: { red: "", blue: "", green: "", yellow: "" }, counts: { red: "", blue: "", green: "", yellow: "" } },
-        { name: "055 拍蒼蠅(火花密碼)", scores: { red: "", blue: "", green: "", yellow: "" }, counts: { red: "", blue: "", green: "", yellow: "" } },
-        { name: "068 搶尾巴", scores: { red: "", blue: "", green: "", yellow: "" }, counts: { red: "", blue: "", green: "", yellow: "" } }
+        { name: "001 拋豆袋", scores: { red: "", blue: "", green: "", yellow: "" }, counts: { red: "", blue: "", green: "", yellow: "" }, ranks: { red: null, blue: null, green: null, yellow: null } },
+        { name: "055 拍蒼蠅(火花密碼)", scores: { red: "", blue: "", green: "", yellow: "" }, counts: { red: "", blue: "", green: "", yellow: "" }, ranks: { red: null, blue: null, green: null, yellow: null } },
+        { name: "068 搶尾巴", scores: { red: "", blue: "", green: "", yellow: "" }, counts: { red: "", blue: "", green: "", yellow: "" }, ranks: { red: null, blue: null, green: null, yellow: null } }
       ],
       bonusLogs: [],
       bonusButtons: { plus1: 5, plus2: 10, minus1: 5, minus2: 10 },
@@ -824,7 +824,6 @@
 
     let activeGameIndex = 0;
     let selectedGameCategory = "全部";
-    let tempRankSelection = { red: null, blue: null, green: null, yellow: null };
 
     function emptyTeamMap(fill = "") {
       return { red: fill, blue: fill, green: fill, yellow: fill };
@@ -833,6 +832,11 @@
     function ensureGameCounts(game) {
       if (!game.counts) game.counts = emptyTeamMap("");
       return game.counts;
+    }
+
+    function ensureGameRanks(game) {
+      if (!game.ranks) game.ranks = emptyTeamMap(null);
+      return game.ranks;
     }
 
     function loadState() {
@@ -862,7 +866,8 @@
           state.games = (state.games || []).map(g => ({
             ...g,
             scores: { ...emptyTeamMap(""), ...(g.scores || {}) },
-            counts: { ...emptyTeamMap(""), ...(g.counts || {}) }
+            counts: { ...emptyTeamMap(""), ...(g.counts || {}) },
+            ranks: { ...emptyTeamMap(null), ...(g.ranks || {}) }
           }));
         }
       } catch (e) {}
@@ -1022,7 +1027,7 @@
 
     function addGameRow() {
       toggleMenu(false);
-      state.games.push({ name: "", scores: emptyTeamMap(""), counts: emptyTeamMap("") });
+      state.games.push({ name: "", scores: emptyTeamMap(""), counts: emptyTeamMap(""), ranks: emptyTeamMap(null) });
       saveState();
       renderTable();
       showToast(`已新增 GAME ${state.games.length}`);
@@ -1078,7 +1083,7 @@
       const g = state.games[idx];
       document.getElementById("gameModalTitle").textContent = `GAME ${idx + 1}：${g.name || "設定名稱與名次"}`;
       document.getElementById("customGameNameInput").value = g.name || "";
-      tempRankSelection = { red: null, blue: null, green: null, yellow: null };
+      ensureGameRanks(g);
       ensureGameCounts(g);
       renderRankAssignGrid();
       renderCategoryPills();
@@ -1105,6 +1110,7 @@
       const unitPt = state.countPoint;
       const rankLabels = ["1st", "2nd", "3rd", "4th"];
       const game = state.games[activeGameIndex];
+      const ranks = game ? ensureGameRanks(game) : emptyTeamMap(null);
       const counts = game ? ensureGameCounts(game) : emptyTeamMap("");
       const headerHtml = `
         <div class="rank-row rank-row-head">
@@ -1126,7 +1132,7 @@
           <div class="rank-row">
             <span style="font-size:12px; font-weight:800; color:var(--${t}-main);">${TEAM_NAMES[t]}</span>
             ${[0, 1, 2, 3].map(rIdx => `
-              <button type="button" class="rank-btn ${tempRankSelection[t] === rIdx ? "selected" : ""}"
+              <button type="button" class="rank-btn ${ranks[t] === rIdx ? "selected" : ""}"
                 onclick="selectTeamRank('${t}', ${rIdx})">
                 <span>${rankLabels[rIdx]}</span>
                 <span class="rank-pt">(${pts[rIdx]})</span>
@@ -1149,7 +1155,11 @@
     }
 
     function selectTeamRank(team, rankIdx) {
-      tempRankSelection[team] = tempRankSelection[team] === rankIdx ? null : rankIdx;
+      const game = state.games[activeGameIndex];
+      if (!game) return;
+      const ranks = ensureGameRanks(game);
+      ranks[team] = ranks[team] === rankIdx ? null : rankIdx;
+      saveState();
       renderRankAssignGrid();
     }
 
@@ -1190,13 +1200,14 @@
     function applyRankScoresToGame() {
       let applied = false;
       const game = state.games[activeGameIndex];
+      const ranks = ensureGameRanks(game);
       const counts = ensureGameCounts(game);
       TEAMS.forEach(t => {
-        const hasRank = tempRankSelection[t] !== null;
+        const hasRank = ranks[t] !== null && ranks[t] !== undefined;
         const rawCount = counts[t];
         const hasCount = rawCount !== "" && rawCount !== null && rawCount !== undefined;
         if (hasRank) {
-          game.scores[t] = String(Number(state.rankPoints[tempRankSelection[t]]) || 0);
+          game.scores[t] = String(Number(state.rankPoints[ranks[t]]) || 0);
           applied = true;
         } else if (hasCount) {
           game.scores[t] = String((Number(rawCount) || 0) * (Number(state.countPoint) || 0));
@@ -1633,7 +1644,7 @@
       const dateInput = document.getElementById("sessionDate");
       if (dateInput) dateInput.value = state.date;
       FIXED_ROWS.forEach(r => { state.fixedScores[r.key] = { red: "", blue: "", green: "", yellow: "" }; });
-      state.games.forEach(g => { g.name = ""; g.scores = emptyTeamMap(""); g.counts = emptyTeamMap(""); });
+      state.games.forEach(g => { g.name = ""; g.scores = emptyTeamMap(""); g.counts = emptyTeamMap(""); g.ranks = emptyTeamMap(null); });
       state.bonusLogs = [];
       saveState();
       renderTable();
